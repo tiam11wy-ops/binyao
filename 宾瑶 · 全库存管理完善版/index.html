@@ -1,0 +1,1436 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#4F46E5">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="宾瑶库存">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>宾瑶 · 全库存管理（完整修复版）</title>
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --primary: #4F46E5; --primary-dark: #4338CA; --primary-light: #EEF2FF;
+            --accent-green: #10B981; --accent-orange: #F59E0B; --danger: #EF4444;
+            --bg: #F8FAFC; --card-bg: #FFFFFF; --text: #1E293B; --text-secondary: #64748B;
+            --border: #E2E8F0; --radius: 16px; --shadow: 0 8px 20px rgba(0,0,0,0.05);
+        }
+        body { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; background: linear-gradient(145deg, #F1F5F9 0%, #E9EEF3 100%); color: var(--text); padding-bottom: env(safe-area-inset-bottom, 20px); }
+        .app-container { max-width: 800px; margin: 0 auto; padding: 16px 18px 90px; }
+        .app-header { text-align: center; margin-bottom: 20px; backdrop-filter: blur(12px); position: relative; }
+        .app-logo { display: inline-flex; align-items: center; gap: 12px; font-size: 1.7rem; font-weight: 700; background: linear-gradient(135deg, #1E293B, #4F46E5); background-clip: text; -webkit-background-clip: text; color: transparent; }
+        .tutorial-btn { position: absolute; right: 0; top: 50%; transform: translateY(-50%); background: var(--primary); color: white; border: none; border-radius: 50%; width: 36px; height: 36px; font-size: 1.2rem; cursor: pointer; box-shadow: 0 4px 12px rgba(79,70,229,0.3); }
+        .tab-nav { display: flex; background: rgba(255,255,255,0.7); backdrop-filter: blur(8px); border-radius: 48px; padding: 5px; margin: 8px 0 20px; gap: 4px; flex-wrap: wrap; }
+        .tab-btn { flex: 1; padding: 10px 8px; border: none; background: transparent; border-radius: 40px; font-weight: 600; cursor: pointer; transition: 0.2s; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 0.85rem; }
+        .tab-btn.active { background: white; color: var(--primary); box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
+        .page { display: none; animation: fadeIn 0.3s ease; }
+        .page.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+        .card { background: var(--card-bg); border-radius: 24px; padding: 20px; margin-bottom: 18px; box-shadow: var(--shadow); border: 1px solid rgba(226,232,240,0.6); }
+        .card-header { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; font-weight: 700; font-size: 1.1rem; border-bottom: 2px solid var(--primary-light); padding-bottom: 8px; }
+        .dot { width: 12px; height: 12px; border-radius: 20px; }
+        .dot-green { background: var(--accent-green); box-shadow: 0 0 0 3px #D1FAE5; }
+        .dot-orange { background: var(--accent-orange); box-shadow: 0 0 0 3px #FEF3C7; }
+        .form-row { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 12px; }
+        .form-group { flex: 1; min-width: 130px; display: flex; flex-direction: column; gap: 6px; position: relative; }
+        .form-group label { font-size: 0.7rem; font-weight: 700; color: var(--text-secondary); text-transform: uppercase; }
+        .input-field { width: 100%; padding: 12px 14px; border: 1.5px solid var(--border); border-radius: 12px; font-size: 0.9rem; background: #FCFDFE; transition: 0.2s; outline: none; }
+        .input-field:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(79,70,229,0.1); }
+        .scan-btn { width: 48px; height: 48px; border-radius: 12px; border: 1.5px solid var(--border); background: white; cursor: pointer; font-size: 1.3rem; color: var(--primary); }
+        .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 20px; border-radius: 40px; font-size: 0.85rem; font-weight: 600; cursor: pointer; border: none; transition: 0.2s; }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-success { background: var(--accent-green); color: white; }
+        .btn-outline { background: white; border: 1px solid var(--border); }
+        .btn-danger-outline { background: white; border: 1px solid #FECACA; color: var(--danger); }
+        .btn-add { background: #E0F2FE; color: #0369A1; }
+        .action-bar { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 16px; }
+        .table-wrapper { overflow-x: auto; border-radius: 16px; max-height: 55vh; overflow-y: auto; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.75rem; min-width: 700px; }
+        th { background: #F8FAFE; padding: 12px 8px; font-weight: 700; color: var(--text-secondary); position: sticky; top: 0; }
+        td { padding: 10px 8px; border-bottom: 1px solid #F0F2F5; }
+        .code-cell { font-family: monospace; font-weight: 600; color: var(--primary-dark); }
+        .qty-badge { display: inline-block; background: #F1F5F9; padding: 3px 10px; border-radius: 30px; font-weight: 700; }
+        .qty-badge.green { background: #D1FAE5; color: #065F46; }
+        .qty-badge.orange { background: #FEF3C7; color: #B45309; }
+        .qty-badge.red { background: #FEE2E2; color: #B91C1C; }
+        .diff-row { background-color: #FFF5F5 !important; border-left: 4px solid var(--danger); }
+        .off-ledger { background-color: #F0F9FF !important; border-left: 4px solid #0EA5E9; }
+        .autocomplete-list { position: absolute; top: 100%; left: 0; right: 0; background: white; border-radius: 12px; box-shadow: 0 12px 24px rgba(0,0,0,0.1); max-height: 220px; overflow-y: auto; z-index: 80; display: none; border: 1px solid var(--border); }
+        .autocomplete-item { padding: 10px 14px; cursor: pointer; display: flex; justify-content: space-between; border-bottom: 1px solid #F1F5F9; }
+        .autocomplete-item:hover { background: var(--primary-light); }
+        .autocomplete-empty { padding: 12px; text-align: center; color: var(--text-secondary); }
+        .autocomplete-add { padding: 12px; text-align: center; color: var(--primary); font-weight: 600; cursor: pointer; border-top: 1px solid var(--border); }
+        .toast-container { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); z-index: 300; width: 90%; max-width: 360px; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+        .toast { background: white; padding: 12px 18px; border-radius: 60px; font-weight: 500; text-align: center; box-shadow: 0 10px 20px rgba(0,0,0,0.1); pointer-events: auto; }
+        .toast.success { background: #10B981; color: white; }
+        .toast.error { background: #EF4444; color: white; }
+        .toast.warning { background: #F59E0B; color: white; }
+        .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); backdrop-filter: blur(4px); z-index: 200; align-items: center; justify-content: center; }
+        .modal-overlay.show { display: flex; }
+        .tutorial-modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); backdrop-filter: blur(8px); z-index: 400; align-items: center; justify-content: center; }
+        .tutorial-modal.show { display: flex; }
+        .tutorial-content { background: white; border-radius: 32px; max-width: 90vw; width: 500px; max-height: 85vh; overflow-y: auto; padding: 24px; }
+        .tutorial-section { margin-bottom: 20px; }
+        .tutorial-section h4 { margin-bottom: 10px; color: var(--primary); }
+        .tutorial-section ul { padding-left: 20px; }
+        .tutorial-section li { margin-bottom: 8px; line-height: 1.5; }
+        .search-hint { font-size: 0.7rem; color: var(--text-muted); margin-top: 4px; }
+        .off-ledger-tag { display: inline-block; background: #E0F2FE; color: #0369A1; padding: 2px 8px; border-radius: 12px; font-size: 0.65rem; margin-left: 6px; }
+    </style>
+</head>
+<body>
+<div class="toast-container" id="toastContainer"></div>
+
+<!-- 教程弹窗 -->
+<div class="tutorial-modal" id="tutorialModal">
+    <div class="tutorial-content">
+        <h3>📚 全库存管理系统 · 详细教程</h3>
+        
+        <div class="tutorial-section">
+            <h4>🔍 系统核心逻辑</h4>
+            <ul>
+                <li><strong>入库管理</strong>：记录实际到货，支持分批入库、超订单入库</li>
+                <li><strong>物料盘点</strong>：账面 vs 实盘对比，支持补盘、账外物资录入</li>
+                <li><strong>车辆盘点</strong>：车架号追踪，支持追加盘点、无台账车辆录入</li>
+            </ul>
+        </div>
+
+        <div class="tutorial-section">
+            <h4>📥 入库模块使用指南</h4>
+            <ul>
+                <li><strong>导入订单</strong>：Excel需包含「物料编码、物料名称、下单数量」列</li>
+                <li><strong>分批入库</strong>：同一物料可分多次入库，系统自动累计已入数量</li>
+                <li><strong>超订单入库</strong>：实际到货多于订单时，可直接录入超额数量</li>
+                <li><strong>导出对账</strong>：支持Excel/CSV导出，用于财务核对</li>
+            </ul>
+        </div>
+
+        <div class="tutorial-section">
+            <h4>📦 物料盘点（重点优化）</h4>
+            <ul>
+                <li><strong>正常盘点</strong>：导入账面库存→搜索物料→输入实盘数量→自动计算差异</li>
+                <li><strong>补盘操作</strong>：已盘点物料可在列表中点击「➕ 追加」，无需重新搜索</li>
+                <li><strong>账外物资</strong>：搜索无结果时，点击「➕ 新增账外物资」手动录入</li>
+                <li><strong>差异处理</strong>：红色差异需重点核查，支持导出差异明细</li>
+            </ul>
+        </div>
+
+        <div class="tutorial-section">
+            <h4>🚗 车辆盘点（同理优化）</h4>
+            <ul>
+                <li><strong>车架号搜索</strong>：支持任意片段匹配（如后6位）</li>
+                <li><strong>追加盘点</strong>：已盘点车辆可追加数量（适用于发现遗漏车辆）</li>
+                <li><strong>无台账车辆</strong>：未导入的车辆可直接录入车架号、车型等信息</li>
+            </ul>
+        </div>
+
+        <div class="tutorial-section">
+            <h4>⚠️ 常见问题解决</h4>
+            <ul>
+                <li><strong>导入失败</strong>：检查Excel表头是否包含必填列，关闭文件后重试</li>
+                <li><strong>扫码无反应</strong>：确保摄像头权限已开启，光线充足，条码清晰</li>
+                <li><strong>数据丢失</strong>：数据存储在本地浏览器，建议定期导出备份</li>
+                <li><strong>账外物资无法提交</strong>：确保已点击「新增账外物资」选项，填写盘点数量和日期</li>
+            </ul>
+        </div>
+
+        <button class="btn btn-primary" id="tutorialCloseBtn" style="width:100%; margin-top:10px;">我知道了</button>
+    </div>
+</div>
+
+<!-- 扫码弹窗 -->
+<div class="modal-overlay" id="scanModal">
+    <div class="modal-dialog" style="background:white; border-radius: 32px; width: 90vw; max-width: 480px;">
+        <div style="padding: 16px; text-align: center; font-weight: 700;">📷 扫描条码 / 二维码</div>
+        <div id="scan-reader" style="min-height: 280px; background: #000;"></div>
+        <div id="scanStatus" style="padding: 8px; font-size:0.8rem; text-align:center;"></div>
+        <button id="scanModalClose" style="width:100%; padding: 12px; background:#F1F5F9; border:none; border-radius: 0 0 32px 32px;">关闭</button>
+    </div>
+</div>
+
+<div class="app-container">
+    <header class="app-header">
+        <div class="app-logo"><span style="font-size:2rem;">🏪</span> 宾瑶 · 全库存管理</div>
+        <p class="app-subtitle">入库+物料盘点+车辆盘点 | 支持补盘+账外物资</p>
+        <button class="tutorial-btn" id="tutorialBtn">?</button>
+    </header>
+    
+    <nav class="tab-nav">
+        <button class="tab-btn active" data-tab="inbound">📥 入库管理</button>
+        <button class="tab-btn" data-tab="material">📦 物料盘点</button>
+        <button class="tab-btn" data-tab="vehicle">🚗 车辆盘点</button>
+    </nav>
+
+    <!-- ================= 入库模块 ================= -->
+    <div class="page active" id="page-inbound">
+        <div class="card">
+            <div class="card-header"><span class="dot dot-green"></span> ① 导入订单底库（物料编码/名称/下单数量）</div>
+            <div><button class="btn btn-outline btn-sm" id="importOrderBtn">📂 导入Excel订单清单</button> <span id="orderCount" style="margin-left:12px;font-size:0.75rem;"></span></div>
+        </div>
+        <div class="card">
+            <div class="card-header"><span class="dot dot-green"></span> ② 入库录入（支持分批入库）</div>
+            <div class="form-row">
+                <div class="form-group" style="flex:2">
+                    <label>物料编码 / 名称</label>
+                    <div style="display:flex; gap:10px;">
+                        <div style="position:relative; flex:1;">
+                            <input type="text" class="input-field" id="inboundSearchInput" placeholder="输入编码/名称任意片段">
+                            <div class="autocomplete-list" id="inboundAutocomplete"></div>
+                        </div>
+                        <button class="scan-btn" id="inboundScanBtn">📷</button>
+                    </div>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group"><label>物料名称</label><input type="text" class="input-field" id="inboundMaterialName" readonly></div>
+                <div class="form-group"><label>下单数量</label><input type="text" class="input-field" id="inboundOrderQty" readonly></div>
+                <div class="form-group"><label>本次入库数量</label><input type="number" class="input-field" id="inboundActualQty" min="1" value="1"></div>
+            </div>
+            <button class="btn btn-success" id="inboundConfirmBtn">✅ 确认入库（支持多次入库）</button>
+        </div>
+        <div class="card">
+            <div class="card-header">📋 入库记录 <span id="inboundRecordCount"></span></div>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>序号</th>
+                            <th>物料编码</th>
+                            <th>物料名称</th>
+                            <th>下单数量</th>
+                            <th>累计入库</th>
+                            <th>入库时间</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="inboundRecordsBody"></tbody>
+                </table>
+            </div>
+            <div class="action-bar">
+                <button class="btn btn-primary" id="exportInboundExcel">📥 导出Excel</button>
+                <button class="btn btn-outline" id="exportInboundCSV">📄 导出CSV</button>
+                <button class="btn btn-danger-outline btn-sm" id="clearInboundRecords">🗑️ 清空入库记录</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= 物料盘点模块 ================= -->
+    <div class="page" id="page-material">
+        <div class="card">
+            <div class="card-header"><span class="dot dot-orange"></span> ① 导入物料底库（编码/名称/账面库存）</div>
+            <div><button class="btn btn-outline btn-sm" id="importMaterialBtn">📂 导入物料Excel</button> <span id="materialCount" style="margin-left:12px;font-size:0.75rem;"></span></div>
+            <div class="search-hint">表头需含「物料编码、物料名称、账面库存」列</div>
+        </div>
+        <div class="card">
+            <div class="card-header"><span class="dot dot-orange"></span> ② 物料盘点（支持补盘+账外物资）</div>
+            <div class="form-row">
+                <div class="form-group" style="flex:2">
+                    <label>物料编码 / 名称</label>
+                    <div style="display:flex; gap:10px;">
+                        <div style="position:relative; flex:1;">
+                            <input type="text" class="input-field" id="materialSearchInput" placeholder="输入编码/名称任意片段（无记录可手动新增）">
+                            <div class="autocomplete-list" id="materialAutocomplete"></div>
+                        </div>
+                        <button class="scan-btn" id="materialScanBtn">📷</button>
+                    </div>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group"><label>物料名称</label><input type="text" class="input-field" id="materialNameDisplay"></div>
+                <div class="form-group"><label>账面库存</label><input type="text" class="input-field" id="materialBookQty" readonly></div>
+                <div class="form-group"><label>盘点数量</label><input type="number" class="input-field" id="materialCheckQty" min="0" value="0"></div>
+            </div>
+            <div class="form-row"><div class="form-group"><label>盘点日期</label><input type="date" class="input-field" id="materialCheckDate"></div></div>
+            <button class="btn btn-primary" id="materialConfirmBtn" style="background:var(--accent-orange);">✅ 确认盘点</button>
+        </div>
+        <div class="card">
+            <div class="card-header">📋 已盘点物料明细 <span id="materialRecordCount"></span></div>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>序号</th>
+                            <th>物料编码</th>
+                            <th>物料名称</th>
+                            <th>账面库存</th>
+                            <th>累计实盘</th>
+                            <th>差异</th>
+                            <th>盘点日期</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="materialRecordsBody"></tbody>
+                </table>
+            </div>
+            <div class="action-bar">
+                <button class="btn btn-primary" id="exportMaterialExcel">📥 导出Excel</button>
+                <button class="btn btn-outline" id="exportMaterialCSV">📄 导出CSV</button>
+                <button class="btn btn-danger-outline btn-sm" id="clearMaterialRecords">🗑️ 清空盘点记录</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= 车辆盘点模块 ================= -->
+    <div class="page" id="page-vehicle">
+        <div class="card">
+            <div class="card-header"><span class="dot dot-orange"></span> ① 导入车辆台账（车架号/车型/颜色/数量）</div>
+            <div><button class="btn btn-outline btn-sm" id="importVehicleBtn">📂 导入车辆Excel</button> <span id="vehicleCount" style="margin-left:12px;font-size:0.75rem;"></span></div>
+            <div class="search-hint">表头需含「车架号、车型、颜色、数量」列，数量默认为1</div>
+        </div>
+        <div class="card">
+            <div class="card-header"><span class="dot dot-orange"></span> ② 车辆盘点（支持补盘+无台账车辆）</div>
+            <div class="form-row">
+                <div class="form-group" style="flex:2">
+                    <label>车架号 / 车型</label>
+                    <div style="display:flex; gap:10px;">
+                        <div style="position:relative; flex:1;">
+                            <input type="text" class="input-field" id="vehicleSearchInput" placeholder="输入车架号任意数字/字母 或 车型（无记录可手动新增）">
+                            <div class="autocomplete-list" id="vehicleAutocomplete"></div>
+                        </div>
+                        <button class="scan-btn" id="vehicleScanBtn">📷</button>
+                    </div>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group"><label>车型</label><input type="text" class="input-field" id="vehicleModel" readonly></div>
+                <div class="form-group"><label>颜色</label><input type="text" class="input-field" id="vehicleColor" readonly></div>
+                <div class="form-group"><label>底账数量</label><input type="text" class="input-field" id="vehicleBookQty" readonly value="1"></div>
+            </div>
+            <div class="form-row">
+                <div class="form-group"><label>盘点数量 (0/1)</label><input type="number" class="input-field" id="vehicleCheckQty" min="0" max="1" step="1" value="1"></div>
+                <div class="form-group"><label>盘点日期</label><input type="date" class="input-field" id="vehicleCheckDate"></div>
+            </div>
+            <button class="btn btn-primary" id="vehicleConfirmBtn" style="background:var(--accent-orange);">✅ 确认盘点</button>
+        </div>
+        <div class="card">
+            <div class="card-header">📋 已盘点车辆明细 <span id="vehicleRecordCount"></span></div>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>序号</th>
+                            <th>车架号</th>
+                            <th>车型</th>
+                            <th>颜色</th>
+                            <th>底账数量</th>
+                            <th>累计实盘</th>
+                            <th>差异</th>
+                            <th>盘点日期</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="vehicleRecordsBody"></tbody>
+                </table>
+            </div>
+            <div class="action-bar">
+                <button class="btn btn-primary" id="exportVehicleExcel">📥 导出Excel</button>
+                <button class="btn btn-outline" id="exportVehicleCSV">📄 导出CSV</button>
+                <button class="btn btn-danger-outline btn-sm" id="clearVehicleRecords">🗑️ 清空盘点记录</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+(function(){
+    // ========== 存储键 ==========
+    const STORAGE_ORDER_LEDGER = 'order_ledger_v2';
+    const STORAGE_INBOUND_RECORDS = 'inbound_records_v2';
+    const STORAGE_MATERIAL_LEDGER = 'material_ledger_v2';
+    const STORAGE_MATERIAL_CHECK = 'material_check_records_v2';
+    const STORAGE_VEHICLE_LEDGER = 'vehicle_ledger_v2';
+    const STORAGE_VEHICLE_CHECK = 'vehicle_check_records_v2';
+
+    // ========== 通用函数 ==========
+    function showToast(msg, type='info'){
+        const toast = document.createElement('div');
+        toast.className = `toast ${type}`;
+        toast.innerText = msg;
+        document.getElementById('toastContainer').appendChild(toast);
+        setTimeout(()=>toast.remove(), 2500);
+    }
+    function escapeHtml(str) { if(!str) return ''; return str.replace(/[&<>]/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[m])); }
+    function escapeAttr(str) { return str.replace(/"/g, '&quot;'); }
+    function findCol(headers, keywords) {
+        for(let kw of keywords) for(let i=0;i<headers.length;i++) if(String(headers[i]).trim().toLowerCase().includes(kw.toLowerCase())) return i;
+        return -1;
+    }
+
+    // ========== 1. 入库模块（支持分批入库） ==========
+    let orderLedger = [], inboundRecords = [];
+    
+    function loadOrderLedger() { 
+        orderLedger = JSON.parse(localStorage.getItem(STORAGE_ORDER_LEDGER) || '[]'); 
+        updateOrderCountDisplay(); 
+    }
+    function saveOrderLedger() { localStorage.setItem(STORAGE_ORDER_LEDGER, JSON.stringify(orderLedger)); }
+    
+    function loadInboundRecords() { 
+        inboundRecords = JSON.parse(localStorage.getItem(STORAGE_INBOUND_RECORDS) || '[]'); 
+        renderInboundTable(); 
+    }
+    function saveInboundRecords() { localStorage.setItem(STORAGE_INBOUND_RECORDS, JSON.stringify(inboundRecords)); }
+    
+    function updateOrderCountDisplay() { 
+        const materialCounts = {};
+        inboundRecords.forEach(r => {
+            materialCounts[r.code] = (materialCounts[r.code] || 0) + r.actualQty;
+        });
+        
+        const stats = orderLedger.map(item => {
+            const totalIn = materialCounts[item.code] || 0;
+            return { ...item, totalIn, remaining: item.orderQty - totalIn };
+        });
+        
+        const totalOrdered = orderLedger.reduce((sum, i) => sum + i.orderQty, 0);
+        const totalIn = Object.values(materialCounts).reduce((a,b)=>a+b, 0);
+        document.getElementById('orderCount').innerText = `底库 ${orderLedger.length} 项 | 总下单 ${totalOrdered} | 总入库 ${totalIn}`;
+    }
+    
+    function renderInboundTable() {
+        const tbody = document.getElementById('inboundRecordsBody');
+        document.getElementById('inboundRecordCount').innerText = `共 ${inboundRecords.length} 条`;
+        
+        if(!inboundRecords.length) { 
+            tbody.innerHTML = '<tr><td colspan="7" class="empty-state">暂无入库记录</td></tr>'; 
+            return; 
+        }
+        
+        // 按物料编码分组累计
+        const grouped = {};
+        inboundRecords.forEach(r => {
+            if(!grouped[r.code]) grouped[r.code] = { ...r, totalQty: 0, times: [] };
+            grouped[r.code].totalQty += r.actualQty;
+            grouped[r.code].times.push(r.time);
+        });
+        
+        let html='';
+        Object.values(grouped).forEach((r,i)=> {
+            const orderItem = orderLedger.find(o => o.code === r.code);
+            const orderQty = orderItem ? orderItem.orderQty : '未知';
+            const lastTime = r.times[r.times.length-1];
+            html+=`<tr>
+                <td>${i+1}</td>
+                <td class="code-cell">${escapeHtml(r.code)}</td>
+                <td>${escapeHtml(r.name)}</td>
+                <td>${orderQty}</td>
+                <td><span class="qty-badge green">${r.totalQty}</span></td>
+                <td>${lastTime}</td>
+                <td>
+                    <button class="btn btn-danger-outline btn-sm" onclick="window.delInboundGroup('${escapeAttr(r.code)}')">删除全部</button>
+                </td>
+            </tr>`;
+        });
+        tbody.innerHTML = html;
+    }
+    
+    window.delInboundGroup = function(code) { 
+        if(!confirm(`确定删除物料 ${code} 的所有入库记录吗？`)) return;
+        inboundRecords = inboundRecords.filter(r => r.code !== code);
+        saveInboundRecords(); 
+        renderInboundTable(); 
+        updateOrderCountDisplay(); 
+        showToast('已删除该物料所有入库记录','info'); 
+    };
+    
+    function addInbound() {
+        const code = document.getElementById('inboundSearchInput').dataset.selectedCode;
+        if(!code){ showToast('请从下拉列表选择物料','error'); return; }
+        
+        const actualQty = parseInt(document.getElementById('inboundActualQty').value);
+        if(isNaN(actualQty) || actualQty<=0){ showToast('请填写有效入库数量','error'); return; }
+        
+        const material = orderLedger.find(m=>m.code===code);
+        if(!material){ showToast('物料不存在','error'); return; }
+        
+        inboundRecords.push({ 
+            code:material.code, 
+            name:material.name, 
+            orderQty:material.orderQty, 
+            actualQty, 
+            time:new Date().toLocaleString() 
+        });
+        
+        saveInboundRecords(); 
+        renderInboundTable(); 
+        updateOrderCountDisplay();
+        
+        document.getElementById('inboundSearchInput').value = '';
+        document.getElementById('inboundMaterialName').value = '';
+        document.getElementById('inboundOrderQty').value = '';
+        document.getElementById('inboundActualQty').value = '1';
+        delete document.getElementById('inboundSearchInput').dataset.selectedCode;
+        
+        showToast(`✅ 入库 ${material.code} × ${actualQty}`, 'success');
+    }
+    
+    function importOrderLedger(file){
+        const reader = new FileReader();
+        reader.onload = e => {
+            const wb = XLSX.read(new Uint8Array(e.target.result), {type:'array'});
+            const sheet = wb.Sheets[wb.SheetNames[0]];
+            const rows = XLSX.utils.sheet_to_json(sheet, {header:1});
+            if(rows.length<2) { showToast('文件至少需要表头+数据','error'); return; }
+            
+            const h = rows[0];
+            const ci = findCol(h,['物料编码','商品编码','编码']), 
+                  ni = findCol(h,['物料名称','名称']), 
+                  qi = findCol(h,['下单数量','数量']);
+            
+            if(ci===-1){ showToast('未找到物料编码列','error'); return; }
+            
+            const newLedger = [];
+            for(let i=1;i<rows.length;i++){
+                let code = String(rows[i][ci]||'').trim(); if(!code) continue;
+                let name = ni!==-1 ? String(rows[i][ni]||'').trim() : '';
+                let qty = qi!==-1 ? Number(rows[i][qi])||0 : 1; if(isNaN(qty)) qty=1;
+                newLedger.push({code, name, orderQty:qty});
+            }
+            
+            if(!newLedger.length){ showToast('无有效数据','error'); return; }
+            
+            // 合并新旧数据（保留原有订单）
+            const existingCodes = new Set(orderLedger.map(o => o.code));
+            const merged = [...orderLedger];
+            newLedger.forEach(item => {
+                if(!existingCodes.has(item.code)) merged.push(item);
+            });
+            
+            orderLedger = merged;
+            saveOrderLedger();
+            updateOrderCountDisplay();
+            showToast(`✅ 导入订单底库 ${newLedger.length} 项（总计 ${orderLedger.length} 项）`,'success');
+        };
+        reader.readAsArrayBuffer(file);
+    }
+    
+    function setupInboundAutocomplete() {
+        const input = document.getElementById('inboundSearchInput');
+        const list = document.getElementById('inboundAutocomplete');
+        
+        input.addEventListener('input',()=>{
+            const kw = input.value.trim().toLowerCase();
+            if(!kw){ list.style.display='none'; return; }
+            
+            const materialCounts = {};
+            inboundRecords.forEach(r => {
+                materialCounts[r.code] = (materialCounts[r.code] || 0) + r.actualQty;
+            });
+            
+            const matches = orderLedger.filter(m => 
+                m.code.toLowerCase().includes(kw) || 
+                m.name.toLowerCase().includes(kw)
+            ).slice(0,15);
+            
+            if(!matches.length){ 
+                list.innerHTML = `<div class="autocomplete-empty">未找到匹配的物料</div>`;
+                list.style.display='block'; 
+                return; 
+            }
+            
+            list.innerHTML = matches.map(m => {
+                const totalIn = materialCounts[m.code] || 0;
+                const remaining = m.orderQty - totalIn;
+                return `<div class="autocomplete-item" data-code="${escapeAttr(m.code)}" data-name="${escapeAttr(m.name)}" data-orderqty="${m.orderQty}">
+                    <div>
+                        <strong>${escapeHtml(m.code)}</strong><br>
+                        <span style="font-size:0.7rem;">${escapeHtml(m.name)} | 下单:${m.orderQty} | 已入:${totalIn} | 剩余:${remaining}</span>
+                    </div>
+                </div>`;
+            }).join('');
+            
+            list.style.display='block';
+            
+            list.querySelectorAll('.autocomplete-item').forEach(el=>el.addEventListener('click',()=>{
+                input.value = el.dataset.code;
+                input.dataset.selectedCode = el.dataset.code;
+                document.getElementById('inboundMaterialName').value = el.dataset.name;
+                document.getElementById('inboundOrderQty').value = el.dataset.orderqty;
+                document.getElementById('inboundActualQty').focus();
+                list.style.display='none';
+            }));
+        });
+        
+        input.addEventListener('blur',()=>setTimeout(()=>list.style.display='none',200));
+    }
+    
+    function exportInboundExcel() { 
+        if(!inboundRecords.length) return; 
+        
+        // 按物料分组
+        const grouped = {};
+        inboundRecords.forEach(r => {
+            if(!grouped[r.code]) grouped[r.code] = { ...r, totalQty: 0 };
+            grouped[r.code].totalQty += r.actualQty;
+        });
+        
+        const data = Object.values(grouped).map((r,i)=>({
+            序号:i+1,
+            物料编码:r.code,
+            物料名称:r.name,
+            下单数量:r.orderQty,
+            累计入库数量:r.totalQty,
+            入库时间:r.time
+        })); 
+        
+        const ws=XLSX.utils.json_to_sheet(data); 
+        const wb=XLSX.utils.book_new(); 
+        XLSX.utils.book_append_sheet(wb,ws,'入库记录'); 
+        XLSX.writeFile(wb,`入库记录_${Date.now()}.xlsx`); 
+        showToast('导出完成','success'); 
+    }
+    
+    function exportInboundCSV() { 
+        if(!inboundRecords.length) return; 
+        
+        const grouped = {};
+        inboundRecords.forEach(r => {
+            if(!grouped[r.code]) grouped[r.code] = { ...r, totalQty: 0 };
+            grouped[r.code].totalQty += r.actualQty;
+        });
+        
+        let csv='\uFEFF序号,物料编码,物料名称,下单数量,累计入库数量,入库时间\n'; 
+        Object.values(grouped).forEach((r,i)=>{
+            csv+=`${i+1},"${r.code}","${r.name}",${r.orderQty},${r.totalQty},"${r.time}"\n`;
+        });
+        
+        const blob=new Blob([csv],{type:'text/csv;charset=utf-8'}); 
+        const a=document.createElement('a'); 
+        a.href=URL.createObjectURL(blob); 
+        a.download='入库记录.csv'; 
+        a.click(); 
+        URL.revokeObjectURL(a.href); 
+        showToast('CSV已导出','success'); 
+    }
+
+    // ========== 2. 物料盘点模块（支持补盘+账外物资） ==========
+    let materialLedger=[], materialCheckRecords=[];
+    
+    function loadMaterialLedger() { 
+        materialLedger=JSON.parse(localStorage.getItem(STORAGE_MATERIAL_LEDGER)||'[]'); 
+        document.getElementById('materialCount').innerText=`底库 ${materialLedger.length} 项`; 
+    }
+    function saveMaterialLedger() { localStorage.setItem(STORAGE_MATERIAL_LEDGER,JSON.stringify(materialLedger)); }
+    
+    function loadMaterialCheck() { 
+        materialCheckRecords=JSON.parse(localStorage.getItem(STORAGE_MATERIAL_CHECK)||'[]'); 
+        renderMaterialTable(); 
+    }
+    function saveMaterialCheck() { localStorage.setItem(STORAGE_MATERIAL_CHECK,JSON.stringify(materialCheckRecords)); }
+    
+    function renderMaterialTable() {
+        const tbody=document.getElementById('materialRecordsBody'); 
+        document.getElementById('materialRecordCount').innerText=`共 ${materialCheckRecords.length} 条`;
+        
+        if(!materialCheckRecords.length){ 
+            tbody.innerHTML='<tr><td colspan="8" class="empty-state">暂无物料盘点记录</td></tr>'; 
+            return; 
+        }
+        
+        // 按物料编码分组
+        const grouped = {};
+        materialCheckRecords.forEach(r => {
+            if(!grouped[r.code]) grouped[r.code] = { ...r, totalCheckQty: 0, records: [] };
+            grouped[r.code].totalCheckQty += r.checkQty;
+            grouped[r.code].records.push(r);
+        });
+        
+        let html='';
+        Object.values(grouped).forEach((r,i)=>{
+            const diff = r.bookQty - r.totalCheckQty;
+            const isDiff = diff !== 0;
+            const isOffLedger = r.isOffLedger || false;
+            const tag = isOffLedger ? '<span class="off-ledger-tag">账外</span>' : '';
+            
+            html+=`<tr class="${isDiff?'diff-row':''} ${isOffLedger?'off-ledger':''}">
+                <td>${i+1}</td>
+                <td class="code-cell">${escapeHtml(r.code)}${tag}</td>
+                <td>${escapeHtml(r.name)}</td>
+                <td>${r.bookQty}</td>
+                <td><span class="qty-badge orange">${r.totalCheckQty}</span></td>
+                <td class="${isDiff?'qty-badge red':''}">${diff!==0?`${diff>0?'↓':'↑'} ${Math.abs(diff)}`:'✓ 平'}</td>
+                <td>${r.records[0].checkDate}</td>
+                <td>
+                    <button class="btn btn-add btn-sm" onclick="window.addMaterialCheckAgain('${escapeAttr(r.code)}')">➕ 追加</button>
+                    <button class="btn btn-danger-outline btn-sm" onclick="window.delMaterialCheckGroup('${escapeAttr(r.code)}')">删除</button>
+                </td>
+            </tr>`;
+        });
+        tbody.innerHTML=html;
+    }
+    
+    window.delMaterialCheckGroup = function(code) { 
+        if(!confirm(`确定删除物料 ${code} 的所有盘点记录吗？`)) return;
+        materialCheckRecords = materialCheckRecords.filter(r => r.code !== code);
+        saveMaterialCheck(); 
+        renderMaterialTable(); 
+        showToast('已删除该物料所有盘点记录','info'); 
+    };
+    
+    window.addMaterialCheckAgain = function(code) {
+        const material = materialCheckRecords.find(r => r.code === code);
+        if(!material) return;
+        
+        document.getElementById('materialSearchInput').value = material.code;
+        document.getElementById('materialSearchInput').dataset.selectedCode = material.code;
+        document.getElementById('materialNameDisplay').value = material.name;
+        document.getElementById('materialBookQty').value = material.bookQty;
+        document.getElementById('materialCheckQty').focus();
+        showToast(`正在为 ${material.code} 追加盘点数量`, 'info');
+    };
+    
+    function addMaterialCheck(){
+        const code = document.getElementById('materialSearchInput').dataset.selectedCode;
+        const qty = parseInt(document.getElementById('materialCheckQty').value);
+        const date = document.getElementById('materialCheckDate').value;
+        
+        // 验证检查
+        if(!code){ 
+            showToast('请先输入编码并点击「新增账外物资」，或从下拉列表选择物料','error'); 
+            return; 
+        }
+        if(isNaN(qty)||qty<0){ 
+            showToast('盘点数量必须是≥0的数字','error'); 
+            return; 
+        }
+        if(!date){ 
+            showToast('请选择盘点日期','error'); 
+            return; 
+        }
+        
+        // 查找是否在底库中
+        let material = materialLedger.find(m=>m.code===code);
+        let isOffLedger = false;
+        
+        if(!material && code) {
+            // 账外物资：手动录入
+            const name = document.getElementById('materialNameDisplay').value || '未知物料';
+            material = {
+                code: code,
+                name: name,
+                bookQty: 0, // 账外物资账面为0
+                isOffLedger: true
+            };
+            isOffLedger = true;
+        } else if(!material) {
+            showToast('请从下拉列表选择物料或手动输入编码','error'); 
+            return; 
+        }
+        
+        materialCheckRecords.push({ 
+            code: material.code, 
+            name: material.name, 
+            bookQty: material.bookQty, 
+            checkQty: qty, 
+            checkDate: date,
+            isOffLedger: material.isOffLedger || false
+        });
+        
+        saveMaterialCheck(); 
+        renderMaterialTable();
+        
+        document.getElementById('materialSearchInput').value = '';
+        document.getElementById('materialNameDisplay').value = '';
+        document.getElementById('materialBookQty').value = '';
+        document.getElementById('materialCheckQty').value = '0';
+        delete document.getElementById('materialSearchInput').dataset.selectedCode;
+        
+        showToast(`✅ 物料盘点完成：${material.code} 实盘${qty}${isOffLedger?'（账外物资）':''}`,'success');
+    }
+    
+    function importMaterialLedger(file){
+        const reader=new FileReader();
+        reader.onload=e=>{
+            const wb=XLSX.read(new Uint8Array(e.target.result),{type:'array'});
+            const sheet=wb.Sheets[wb.SheetNames[0]];
+            const rows=XLSX.utils.sheet_to_json(sheet,{header:1});
+            if(rows.length<2) return;
+            
+            const h=rows[0];
+            const ci=findCol(h,['物料编码','商品编码','编码']), 
+                  ni=findCol(h,['物料名称','名称']), 
+                  bi=findCol(h,['账面库存','库存数量','账面数量']);
+            
+            if(ci===-1){ showToast('未找到物料编码列','error'); return; }
+            
+            const newLedger=[];
+            for(let i=1;i<rows.length;i++){
+                let code=String(rows[i][ci]||'').trim(); if(!code) continue;
+                let name=ni!==-1?String(rows[i][ni]||'').trim():'';
+                let bookQty=bi!==-1?Number(rows[i][bi])||0:1; if(isNaN(bookQty)) bookQty=1;
+                newLedger.push({code,name,bookQty});
+            }
+            
+            if(!newLedger.length){ showToast('无有效数据','error'); return; }
+            
+            // 合并新旧数据
+            const existingCodes = new Set(materialLedger.map(o => o.code));
+            const merged = [...materialLedger];
+            newLedger.forEach(item => {
+                if(!existingCodes.has(item.code)) merged.push(item);
+            });
+            
+            materialLedger=merged; 
+            saveMaterialLedger();
+            
+            if(materialCheckRecords.length>0 && confirm('导入新物料底库将清空已有盘点记录，是否继续？')){ 
+                materialCheckRecords=[]; 
+                saveMaterialCheck(); 
+            }
+            
+            loadMaterialLedger(); 
+            renderMaterialTable(); 
+            showToast(`✅ 导入物料底库 ${newLedger.length} 项（总计 ${materialLedger.length} 项）`,'success');
+        }; 
+        reader.readAsArrayBuffer(file);
+    }
+    
+    function setupMaterialAutocomplete() {
+        const input=document.getElementById('materialSearchInput'), 
+              list=document.getElementById('materialAutocomplete');
+        
+        input.addEventListener('input',()=>{
+            const kw=input.value.trim().toLowerCase();
+            if(!kw){ list.style.display='none'; return; }
+            
+            // 已盘点的物料（可追加）
+            const checkedCodes = new Set(materialCheckRecords.map(r=>r.code));
+            const unchecked = materialLedger.filter(m => !checkedCodes.has(m.code));
+            
+            // 匹配未盘点的物料
+            const matches = unchecked.filter(m=> 
+                m.code.toLowerCase().includes(kw) || 
+                m.name.toLowerCase().includes(kw)
+            ).slice(0,15);
+            
+            let html = '';
+            
+            if(matches.length > 0) {
+                html += matches.map(m=>`<div class="autocomplete-item" data-code="${escapeAttr(m.code)}" data-name="${escapeAttr(m.name)}" data-bookqty="${m.bookQty}">
+                    <div>
+                        <strong>${escapeHtml(m.code)}</strong><br>
+                        <span style="font-size:0.7rem;">${escapeHtml(m.name)} | 账面:${m.bookQty}</span>
+                    </div>
+                </div>`).join('');
+            }
+            
+            // 已盘点的物料（可追加）
+            const appendMatches = materialCheckRecords.filter(r => 
+                r.code.toLowerCase().includes(kw) || 
+                r.name.toLowerCase().includes(kw)
+            ).filter((r, index, self) => 
+                index === self.findIndex(t => t.code === r.code)
+            ).slice(0,5);
+            
+            if(appendMatches.length > 0) {
+                html += `<div style="padding:8px; font-size:0.7rem; color:var(--text-secondary); background:#F8FAFC;">已盘点物料（可追加）</div>`;
+                html += appendMatches.map(r=>`<div class="autocomplete-item" data-code="${escapeAttr(r.code)}" data-name="${escapeAttr(r.name)}" data-bookqty="${r.bookQty}">
+                    <div>
+                        <strong>${escapeHtml(r.code)}</strong> <span style="color:var(--accent-green); font-size:0.7rem;">[可追加]</span><br>
+                        <span style="font-size:0.7rem;">${escapeHtml(r.name)} | 账面:${r.bookQty}</span>
+                    </div>
+                </div>`).join('');
+            }
+            
+            // 账外物资选项
+            html += `<div class="autocomplete-add" onclick="window.addOffLedgerMaterial('${escapeAttr(kw)}')">
+                ➕ 新增账外物资："${kw}"
+            </div>`;
+            
+            list.innerHTML = html || `<div class="autocomplete-empty">未找到匹配的物料</div>`;
+            list.style.display='block';
+            
+            list.querySelectorAll('.autocomplete-item').forEach(el=>el.addEventListener('click',()=>{
+                input.value=el.dataset.code; 
+                input.dataset.selectedCode=el.dataset.code;
+                document.getElementById('materialNameDisplay').value=el.dataset.name;
+                document.getElementById('materialBookQty').value=el.dataset.bookqty;
+                document.getElementById('materialCheckQty').focus();
+                list.style.display='none';
+            }));
+        });
+        
+        input.addEventListener('blur',()=>setTimeout(()=>list.style.display='none',200));
+    }
+    
+    window.addOffLedgerMaterial = function(code) {
+        const name = prompt(`请输入物料 "${code}" 的名称：`, '未知物料');
+        if(!name) return;
+        
+        // ✅ 强制绑定编码（解决“没反应”的核心）
+        document.getElementById('materialSearchInput').value = code;
+        document.getElementById('materialSearchInput').dataset.selectedCode = code; // 关键修复
+        
+        // ✅ 允许编辑物料名称（移除readonly）
+        const nameInput = document.getElementById('materialNameDisplay');
+        nameInput.value = name;
+        nameInput.removeAttribute('readonly'); // 解锁编辑
+        
+        document.getElementById('materialBookQty').value = '0';
+        document.getElementById('materialCheckQty').focus();
+        document.getElementById('materialAutocomplete').style.display = 'none';
+        showToast('正在录入账外物资，可修改名称后填写盘点数量','info');
+    };
+    
+    function exportMaterialExcel(){
+        if(!materialCheckRecords.length) return;
+        
+        // 按物料分组
+        const grouped = {};
+        materialCheckRecords.forEach(r => {
+            if(!grouped[r.code]) grouped[r.code] = { ...r, totalCheckQty: 0, isOffLedger: r.isOffLedger || false };
+            grouped[r.code].totalCheckQty += r.checkQty;
+        });
+        
+        const data = Object.values(grouped).map((r,i)=>({
+            序号:i+1,
+            物料编码:r.code,
+            物料名称:r.name,
+            是否账外:r.isOffLedger?'是':'否',
+            账面库存:r.bookQty,
+            累计实盘:r.totalCheckQty,
+            差异:r.bookQty - r.totalCheckQty,
+            盘点日期:r.checkDate
+        }));
+        
+        const ws=XLSX.utils.json_to_sheet(data); 
+        const wb=XLSX.utils.book_new(); 
+        XLSX.utils.book_append_sheet(wb,ws,'物料盘点'); 
+        XLSX.writeFile(wb,`物料盘点_${Date.now()}.xlsx`); 
+        showToast('导出完成','success');
+    }
+    
+    function exportMaterialCSV(){
+        if(!materialCheckRecords.length) return;
+        
+        const grouped = {};
+        materialCheckRecords.forEach(r => {
+            if(!grouped[r.code]) grouped[r.code] = { ...r, totalCheckQty: 0, isOffLedger: r.isOffLedger || false };
+            grouped[r.code].totalCheckQty += r.checkQty;
+        });
+        
+        let csv='\uFEFF序号,物料编码,物料名称,是否账外,账面库存,累计实盘,差异,盘点日期\n';
+        Object.values(grouped).forEach((r,i)=>{
+            csv+=`${i+1},"${r.code}","${r.name}","${r.isOffLedger?'是':'否'}",${r.bookQty},${r.totalCheckQty},${r.bookQty - r.totalCheckQty},"${r.checkDate}"\n`;
+        });
+        
+        const blob=new Blob([csv],{type:'text/csv;charset=utf-8'}); 
+        const a=document.createElement('a'); 
+        a.href=URL.createObjectURL(blob); 
+        a.download='物料盘点.csv'; 
+        a.click(); 
+        URL.revokeObjectURL(a.href); 
+        showToast('CSV已导出','success');
+    }
+
+    // ========== 3. 车辆盘点模块（支持补盘+无台账车辆） ==========
+    let vehicleLedger=[], vehicleCheckRecords=[];
+    
+    function loadVehicleLedger() { 
+        vehicleLedger=JSON.parse(localStorage.getItem(STORAGE_VEHICLE_LEDGER)||'[]'); 
+        document.getElementById('vehicleCount').innerText=`底库 ${vehicleLedger.length} 辆`; 
+    }
+    function saveVehicleLedger() { localStorage.setItem(STORAGE_VEHICLE_LEDGER,JSON.stringify(vehicleLedger)); }
+    
+    function loadVehicleCheck() { 
+        vehicleCheckRecords=JSON.parse(localStorage.getItem(STORAGE_VEHICLE_CHECK)||'[]'); 
+        renderVehicleTable(); 
+    }
+    function saveVehicleCheck() { localStorage.setItem(STORAGE_VEHICLE_CHECK,JSON.stringify(vehicleCheckRecords)); }
+    
+    function renderVehicleTable() {
+        const tbody=document.getElementById('vehicleRecordsBody'); 
+        document.getElementById('vehicleRecordCount').innerText=`共 ${vehicleCheckRecords.length} 辆`;
+        
+        if(!vehicleCheckRecords.length){ 
+            tbody.innerHTML='<tr><td colspan="9" class="empty-state">暂无车辆盘点记录</td></tr>'; 
+            return; 
+        }
+        
+        // 按车架号分组
+        const grouped = {};
+        vehicleCheckRecords.forEach(r => {
+            if(!grouped[r.vin]) grouped[r.vin] = { ...r, totalCheckQty: 0, records: [] };
+            grouped[r.vin].totalCheckQty += r.checkQty;
+            grouped[r.vin].records.push(r);
+        });
+        
+        let html='';
+        Object.values(grouped).forEach((r,i)=>{
+            const diff = r.bookQty - r.totalCheckQty;
+            const isDiff = diff !== 0;
+            const isOffLedger = r.isOffLedger || false;
+            const tag = isOffLedger ? '<span class="off-ledger-tag">无台账</span>' : '';
+            
+            html+=`<tr class="${isDiff?'diff-row':''} ${isOffLedger?'off-ledger':''}">
+                <td>${i+1}</td>
+                <td class="code-cell">${escapeHtml(r.vin)}${tag}</td>
+                <td>${escapeHtml(r.model||'')}</td>
+                <td>${escapeHtml(r.color||'')}</td>
+                <td>${r.bookQty}</td>
+                <td><span class="qty-badge orange">${r.totalCheckQty}</span></td>
+                <td class="${isDiff?'qty-badge red':''}">${diff!==0?`${diff>0?'↓':'↑'} ${Math.abs(diff)}`:'✓ 平'}</td>
+                <td>${r.records[0].checkDate}</td>
+                <td>
+                    <button class="btn btn-add btn-sm" onclick="window.addVehicleCheckAgain('${escapeAttr(r.vin)}')">➕ 追加</button>
+                    <button class="btn btn-danger-outline btn-sm" onclick="window.delVehicleCheckGroup('${escapeAttr(r.vin)}')">删除</button>
+                </td>
+            </tr>`;
+        });
+        tbody.innerHTML=html;
+    }
+    
+    window.delVehicleCheckGroup = function(vin) { 
+        if(!confirm(`确定删除车架号 ${vin} 的所有盘点记录吗？`)) return;
+        vehicleCheckRecords = vehicleCheckRecords.filter(r => r.vin !== vin);
+        saveVehicleCheck(); 
+        renderVehicleTable(); 
+        showToast('已删除该车辆所有盘点记录','info'); 
+    };
+    
+    window.addVehicleCheckAgain = function(vin) {
+        const vehicle = vehicleCheckRecords.find(r => r.vin === vin);
+        if(!vehicle) return;
+        
+        document.getElementById('vehicleSearchInput').value = vehicle.vin;
+        document.getElementById('vehicleSearchInput').dataset.selectedVin = vehicle.vin;
+        document.getElementById('vehicleModel').value = vehicle.model || '';
+        document.getElementById('vehicleColor').value = vehicle.color || '';
+        document.getElementById('vehicleBookQty').value = vehicle.bookQty;
+        document.getElementById('vehicleCheckQty').focus();
+        showToast(`正在为 ${vehicle.vin} 追加盘点数量`, 'info');
+    };
+    
+    function addVehicleCheck(){
+        const vin = document.getElementById('vehicleSearchInput').dataset.selectedVin;
+        const qty = parseInt(document.getElementById('vehicleCheckQty').value);
+        const date = document.getElementById('vehicleCheckDate').value;
+        
+        if(isNaN(qty)||qty<0||qty>1){ showToast('盘点数量只能为0或1','error'); return; }
+        if(!date){ showToast('请选择盘点日期','error'); return; }
+        
+        // 查找是否在底库中
+        let vehicle = vehicleLedger.find(v=>v.vin===vin);
+        let isOffLedger = false;
+        
+        if(!vehicle && vin) {
+            // 无台账车辆：手动录入
+            const model = prompt('请输入车型：', document.getElementById('vehicleModel').value || '未知车型');
+            if(!model) return;
+            const color = prompt('请输入颜色：', document.getElementById('vehicleColor').value || '未知颜色');
+            
+            vehicle = {
+                vin: vin,
+                model: model,
+                color: color,
+                bookQty: 1,
+                isOffLedger: true
+            };
+            isOffLedger = true;
+        } else if(!vehicle) {
+            showToast('请从下拉列表选择车辆或手动输入车架号','error'); 
+            return; 
+        }
+        
+        if(vehicleCheckRecords.some(r => r.vin === vin && r.checkDate === date)) {
+            if(!confirm('该车辆今日已盘点，是否继续追加？')) return;
+        }
+        
+        vehicleCheckRecords.push({ 
+            vin: vehicle.vin, 
+            model: vehicle.model, 
+            color: vehicle.color, 
+            bookQty: vehicle.bookQty, 
+            checkQty: qty, 
+            checkDate: date,
+            isOffLedger: vehicle.isOffLedger || false
+        });
+        
+        saveVehicleCheck(); 
+        renderVehicleTable();
+        
+        document.getElementById('vehicleSearchInput').value = '';
+        document.getElementById('vehicleModel').value = '';
+        document.getElementById('vehicleColor').value = '';
+        document.getElementById('vehicleBookQty').value = '1';
+        document.getElementById('vehicleCheckQty').value = '1';
+        delete document.getElementById('vehicleSearchInput').dataset.selectedVin;
+        
+        showToast(`✅ 车辆盘点完成：${vehicle.vin} 实盘${qty}${isOffLedger?'（无台账车辆）':''}`,'success');
+    }
+    
+    function importVehicleLedger(file){
+        const reader=new FileReader();
+        reader.onload=e=>{
+            const wb=XLSX.read(new Uint8Array(e.target.result),{type:'array'});
+            const sheet=wb.Sheets[wb.SheetNames[0]];
+            const rows=XLSX.utils.sheet_to_json(sheet,{header:1});
+            if(rows.length<2) return;
+            
+            const h=rows[0];
+            const vinIdx=findCol(h,['车架号','vin','VIN','车架']),
+                  modelIdx=findCol(h,['车型','型号','model']),
+                  colorIdx=findCol(h,['颜色','color']),
+                  qtyIdx=findCol(h,['数量','库存数量','bookQty']);
+            
+            if(vinIdx===-1){ showToast('未找到车架号列','error'); return; }
+            
+            const newLedger=[];
+            for(let i=1;i<rows.length;i++){
+                let vin=String(rows[i][vinIdx]||'').trim(); if(!vin) continue;
+                let model=modelIdx!==-1?String(rows[i][modelIdx]||'').trim():'';
+                let color=colorIdx!==-1?String(rows[i][colorIdx]||'').trim():'';
+                let bookQty=1; 
+                if(qtyIdx!==-1){ let v=rows[i][qtyIdx]; if(v!==undefined && v!=='') bookQty=Number(v); if(isNaN(bookQty)) bookQty=1; }
+                newLedger.push({vin,model,color,bookQty});
+            }
+            
+            if(!newLedger.length){ showToast('无有效车架号数据','error'); return; }
+            
+            // 合并新旧数据
+            const existingVins = new Set(vehicleLedger.map(o => o.vin));
+            const merged = [...vehicleLedger];
+            newLedger.forEach(item => {
+                if(!existingVins.has(item.vin)) merged.push(item);
+            });
+            
+            vehicleLedger=newLedger; 
+            saveVehicleLedger();
+            
+            if(vehicleCheckRecords.length>0 && confirm('导入新车辆台账将清空已有盘点记录，是否继续？')){ 
+                vehicleCheckRecords=[]; 
+                saveVehicleCheck(); 
+            }
+            
+            loadVehicleLedger(); 
+            renderVehicleTable(); 
+            showToast(`✅ 导入车辆底账 ${newLedger.length} 辆（总计 ${vehicleLedger.length} 辆）`,'success');
+        }; 
+        reader.readAsArrayBuffer(file);
+    }
+    
+    function setupVehicleAutocomplete() {
+        const input=document.getElementById('vehicleSearchInput'), 
+              list=document.getElementById('vehicleAutocomplete');
+        
+        input.addEventListener('input',()=>{
+            const kw=input.value.trim().toLowerCase();
+            if(!kw){ list.style.display='none'; return; }
+            
+            // 已盘点的车辆（可追加）
+            const checkedVins = new Set(vehicleCheckRecords.map(r=>r.vin));
+            const unchecked = vehicleLedger.filter(v => !checkedVins.has(v.vin));
+            
+            // 匹配未盘点的车辆
+            const matches = unchecked.filter(v=> 
+                v.vin.toLowerCase().includes(kw) || 
+                (v.model && v.model.toLowerCase().includes(kw))
+            ).slice(0,15);
+            
+            let html = '';
+            
+            if(matches.length > 0) {
+                html += matches.map(v=>`<div class="autocomplete-item" data-vin="${escapeAttr(v.vin)}" data-model="${escapeAttr(v.model||'')}" data-color="${escapeAttr(v.color||'')}" data-bookqty="${v.bookQty}">
+                    <div>
+                        <strong>🔑 ${escapeHtml(v.vin)}</strong><br>
+                        <span style="font-size:0.7rem;">🚗 ${escapeHtml(v.model||'')}  🎨 ${escapeHtml(v.color||'')}  📦 ${v.bookQty}</span>
+                    </div>
+                </div>`).join('');
+            }
+            
+            // 已盘点的车辆（可追加）
+            const appendMatches = vehicleCheckRecords.filter(r => 
+                r.vin.toLowerCase().includes(kw) || 
+                (r.model && r.model.toLowerCase().includes(kw))
+            ).filter((r, index, self) => 
+                index === self.findIndex(t => t.vin === r.vin)
+            ).slice(0,5);
+            
+            if(appendMatches.length > 0) {
+                html += `<div style="padding:8px; font-size:0.7rem; color:var(--text-secondary); background:#F8FAFC;">已盘点车辆（可追加）</div>`;
+                html += appendMatches.map(r=>`<div class="autocomplete-item" data-vin="${escapeAttr(r.vin)}" data-model="${escapeAttr(r.model||'')}" data-color="${escapeAttr(r.color||'')}" data-bookqty="${r.bookQty}">
+                    <div>
+                        <strong>🔑 ${escapeHtml(r.vin)}</strong> <span style="color:var(--accent-green); font-size:0.7rem;">[可追加]</span><br>
+                        <span style="font-size:0.7rem;">🚗 ${escapeHtml(r.model||'')}  🎨 ${escapeHtml(r.color||'')}  📦 ${r.bookQty}</span>
+                    </div>
+                </div>`).join('');
+            }
+            
+            // 无台账车辆选项
+            html += `<div class="autocomplete-add" onclick="window.addOffLedgerVehicle('${escapeAttr(kw)}')">
+                ➕ 新增无台账车辆："${kw}"
+            </div>`;
+            
+            list.innerHTML = html || `<div class="autocomplete-empty">未找到匹配的车辆</div>`;
+            list.style.display='block';
+            
+            list.querySelectorAll('.autocomplete-item').forEach(el=>el.addEventListener('click',()=>{
+                input.value=el.dataset.vin; 
+                input.dataset.selectedVin=el.dataset.vin;
+                document.getElementById('vehicleModel').value=el.dataset.model;
+                document.getElementById('vehicleColor').value=el.dataset.color;
+                document.getElementById('vehicleBookQty').value=el.dataset.bookqty;
+                document.getElementById('vehicleCheckQty').focus();
+                list.style.display='none';
+            }));
+        });
+        
+        input.addEventListener('blur',()=>setTimeout(()=>list.style.display='none',200));
+    }
+    
+    window.addOffLedgerVehicle = function(vin) {
+        const model = prompt(`请输入车架号 "${vin}" 的车型：`, '未知车型');
+        if(!model) return;
+        const color = prompt('请输入颜色：', '未知颜色');
+        
+        document.getElementById('vehicleSearchInput').value = vin;
+        document.getElementById('vehicleSearchInput').dataset.selectedVin = vin;
+        document.getElementById('vehicleModel').value = model;
+        document.getElementById('vehicleColor').value = color || '未知颜色';
+        document.getElementById('vehicleBookQty').value = '1';
+        document.getElementById('vehicleCheckQty').focus();
+        document.getElementById('vehicleAutocomplete').style.display = 'none';
+        showToast('正在录入无台账车辆，请填写盘点数量','info');
+    };
+    
+    function exportVehicleExcel(){
+        if(!vehicleCheckRecords.length) return;
+        
+        // 按车辆分组
+        const grouped = {};
+        vehicleCheckRecords.forEach(r => {
+            if(!grouped[r.vin]) grouped[r.vin] = { ...r, totalCheckQty: 0, isOffLedger: r.isOffLedger || false };
+            grouped[r.vin].totalCheckQty += r.checkQty;
+        });
+        
+        const data = Object.values(grouped).map((r,i)=>({
+            序号:i+1,
+            车架号:r.vin,
+            车型:r.model,
+            颜色:r.color,
+            是否无台账:r.isOffLedger?'是':'否',
+            底账数量:r.bookQty,
+            累计实盘:r.totalCheckQty,
+            差异:r.bookQty - r.totalCheckQty,
+            盘点日期:r.checkDate
+        }));
+        
+        const ws=XLSX.utils.json_to_sheet(data); 
+        const wb=XLSX.utils.book_new(); 
+        XLSX.utils.book_append_sheet(wb,ws,'车辆盘点'); 
+        XLSX.writeFile(wb,`车辆盘点_${Date.now()}.xlsx`); 
+        showToast('导出完成','success');
+    }
+    
+    function exportVehicleCSV(){
+        if(!vehicleCheckRecords.length) return;
+        
+        const grouped = {};
+        vehicleCheckRecords.forEach(r => {
+            if(!grouped[r.vin]) grouped[r.vin] = { ...r, totalCheckQty: 0, isOffLedger: r.isOffLedger || false };
+            grouped[r.vin].totalCheckQty += r.checkQty;
+        });
+        
+        let csv='\uFEFF序号,车架号,车型,颜色,是否无台账,底账数量,累计实盘,差异,盘点日期\n';
+        Object.values(grouped).forEach((r,i)=>{
+            csv+=`${i+1},"${r.vin}","${r.model||''}","${r.color||''}","${r.isOffLedger?'是':'否'}",${r.bookQty},${r.totalCheckQty},${r.bookQty - r.totalCheckQty},"${r.checkDate}"\n`;
+        });
+        
+        const blob=new Blob([csv],{type:'text/csv;charset=utf-8'}); 
+        const a=document.createElement('a'); 
+        a.href=URL.createObjectURL(blob); 
+        a.download='车辆盘点.csv'; 
+        a.click(); 
+        URL.revokeObjectURL(a.href); 
+        showToast('CSV已导出','success');
+    }
+
+    // ========== 扫码共用 ==========
+    let html5Qr = null, scannerActive = false, currentScanCallback = null;
+    
+    async function startScan(callback) {
+        if(scannerActive) await stopScan();
+        document.getElementById('scanModal').classList.add('show');
+        const statusDiv = document.getElementById('scanStatus');
+        statusDiv.innerText = '启动摄像头...';
+        try {
+            if(!html5Qr) html5Qr = new Html5Qrcode('scan-reader');
+            const formats = [
+                Html5QrcodeSupportedFormats.CODE_128, 
+                Html5QrcodeSupportedFormats.CODE_39, 
+                Html5QrcodeSupportedFormats.CODE_93, 
+                Html5QrcodeSupportedFormats.CODABAR, 
+                Html5QrcodeSupportedFormats.EAN_13, 
+                Html5QrcodeSupportedFormats.EAN_8, 
+                Html5QrcodeSupportedFormats.UPC_A, 
+                Html5QrcodeSupportedFormats.UPC_E, 
+                Html5QrcodeSupportedFormats.QR_CODE, 
+                Html5QrcodeSupportedFormats.DATA_MATRIX, 
+                Html5QrcodeSupportedFormats.PDF_417, 
+                Html5QrcodeSupportedFormats.AZTEC
+            ];
+            await html5Qr.start(
+                {facingMode:'environment'}, 
+                {fps:10, qrbox:{width:280,height:280}, formatsToSupport:formats},
+                (decodedText)=>{
+                    if(decodedText){
+                        stopScan(); 
+                        document.getElementById('scanModal').classList.remove('show');
+                        if(callback) callback(decodedText.trim());
+                        showToast(`识别成功: ${decodedText}`,'success');
+                    }
+                },
+                ()=>{}
+            );
+            scannerActive=true; 
+            statusDiv.innerText='📷 摄像头已就绪，请对准条码/二维码';
+        } catch(e){ 
+            statusDiv.innerText='摄像头启动失败'; 
+            showToast('无法访问摄像头，请检查权限','error'); 
+        }
+    }
+    
+    async function stopScan(){ 
+        if(html5Qr && scannerActive) try{ await html5Qr.stop(); }catch(e){} 
+        scannerActive=false; 
+    }
+    
+    function closeScanModal(){ 
+        document.getElementById('scanModal').classList.remove('show'); 
+        stopScan(); 
+    }
+
+    // ========== 页面初始化与事件绑定 ==========
+    function init(){
+        // 加载数据
+        loadOrderLedger(); 
+        loadInboundRecords(); 
+        setupInboundAutocomplete();
+        
+        loadMaterialLedger(); 
+        loadMaterialCheck(); 
+        setupMaterialAutocomplete();
+        
+        loadVehicleLedger(); 
+        loadVehicleCheck(); 
+        setupVehicleAutocomplete();
+
+        // 设置日期默认值
+        const today = new Date().toISOString().slice(0,10);
+        document.getElementById('materialCheckDate').value = today;
+        document.getElementById('vehicleCheckDate').value = today;
+
+        // 入库事件
+        document.getElementById('importOrderBtn').onclick = ()=>{ 
+            let inp=document.createElement('input'); 
+            inp.type='file'; 
+            inp.accept='.xlsx,.xls,.csv'; 
+            inp.onchange=e=>importOrderLedger(e.target.files[0]); 
+            inp.click(); 
+        };
+        document.getElementById('inboundConfirmBtn').onclick = addInbound;
+        document.getElementById('exportInboundExcel').onclick = exportInboundExcel;
+        document.getElementById('exportInboundCSV').onclick = exportInboundCSV;
+        document.getElementById('clearInboundRecords').onclick = ()=>{ 
+            if(confirm('清空所有入库记录？')){ 
+                inboundRecords=[]; 
+                saveInboundRecords(); 
+                renderInboundTable(); 
+                updateOrderCountDisplay(); 
+                showToast('已清空','info'); 
+            } 
+        };
+        document.getElementById('inboundScanBtn').onclick = ()=>startScan(t=>{ 
+            document.getElementById('inboundSearchInput').value=t; 
+            document.getElementById('inboundSearchInput').dispatchEvent(new Event('input')); 
+        });
+
+        // 物料盘点事件
+        document.getElementById('importMaterialBtn').onclick = ()=>{ 
+            let inp=document.createElement('input'); 
+            inp.type='file'; 
+            inp.accept='.xlsx,.xls,.csv'; 
+            inp.onchange=e=>importMaterialLedger(e.target.files[0]); 
+            inp.click(); 
+        };
+        document.getElementById('materialConfirmBtn').onclick = addMaterialCheck;
+        document.getElementById('exportMaterialExcel').onclick = exportMaterialExcel;
+        document.getElementById('exportMaterialCSV').onclick = exportMaterialCSV;
+        document.getElementById('clearMaterialRecords').onclick = ()=>{ 
+            if(confirm('清空所有物料盘点记录？')){ 
+                materialCheckRecords=[]; 
+                saveMaterialCheck(); 
+                renderMaterialTable(); 
+                showToast('已清空','info'); 
+            } 
+        };
+        document.getElementById('materialScanBtn').onclick = ()=>startScan(t=>{ 
+            document.getElementById('materialSearchInput').value=t; 
+            document.getElementById('materialSearchInput').dispatchEvent(new Event('input')); 
+        });
+
+        // 车辆盘点事件
+        document.getElementById('importVehicleBtn').onclick = ()=>{ 
+            let inp=document.createElement('input'); 
+            inp.type='file'; 
+            inp.accept='.xlsx,.xls,.csv'; 
+            inp.onchange=e=>importVehicleLedger(e.target.files[0]); 
+            inp.click(); 
+        };
+        document.getElementById('vehicleConfirmBtn').onclick = addVehicleCheck;
+        document.getElementById('exportVehicleExcel').onclick = exportVehicleExcel;
+        document.getElementById('exportVehicleCSV').onclick = exportVehicleCSV;
+        document.getElementById('clearVehicleRecords').onclick = ()=>{ 
+            if(confirm('清空所有车辆盘点记录？')){ 
+                vehicleCheckRecords=[]; 
+                saveVehicleCheck(); 
+                renderVehicleTable(); 
+                showToast('已清空','info'); 
+            } 
+        };
+        document.getElementById('vehicleScanBtn').onclick = ()=>startScan(t=>{ 
+            document.getElementById('vehicleSearchInput').value=t; 
+            document.getElementById('vehicleSearchInput').dispatchEvent(new Event('input')); 
+        });
+
+        // 扫描模态框关闭
+        document.getElementById('scanModalClose').onclick = closeScanModal;
+        document.getElementById('scanModal').addEventListener('click', e=>{ 
+            if(e.target === document.getElementById('scanModal')) closeScanModal(); 
+        });
+
+        // 教程弹窗
+        document.getElementById('tutorialBtn').onclick = ()=>{ 
+            document.getElementById('tutorialModal').classList.add('show'); 
+        };
+        document.getElementById('tutorialCloseBtn').onclick = ()=>{ 
+            document.getElementById('tutorialModal').classList.remove('show'); 
+        };
+        document.getElementById('tutorialModal').addEventListener('click', e=>{ 
+            if(e.target === document.getElementById('tutorialModal')) 
+                document.getElementById('tutorialModal').classList.remove('show'); 
+        });
+
+        // Tab切换
+        document.querySelectorAll('.tab-btn').forEach(btn=>btn.addEventListener('click',()=>{
+            const tab = btn.dataset.tab;
+            document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+            document.getElementById(`page-${tab}`).classList.add('active');
+            document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+            btn.classList.add('active');
+        }));
+    }
+    
+    init();
+})();
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js');
+}
+</script>
+</body>
+</html>
